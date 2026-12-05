@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Atta Mobile eBay Lister</title>
+<style>
+  :root { --bg:#0f172a; --card:#1e293b; --border:#334155; --text:#f8fafc; --muted:#94a3b8; --green:#10b981; --warn:#f59e0b; --red:#ef4444; --blue:#3b82f6; }
+  * { box-sizing:border-box; font-family:system-ui,-apple-system,sans-serif; }
+  body { margin:0; background:var(--bg); color:var(--text); padding-bottom:40px; }
+  .topbar { position:sticky; top:0; z-index:10; background:var(--card); border-bottom:1px solid var(--border); padding:12px 16px; display:flex; justify-content:space-between; align-items:center; }
+  .topbar h1 { margin:0; font-size:16px; color:var(--green); }
+  .tabs { display:flex; gap:8px; }
+  .tab-btn { padding:6px 12px; border-radius:6px; border:1px solid var(--border); background:transparent; color:var(--text); font-size:12px; cursor:pointer; }
+  .tab-btn.active { background:var(--green); color:#052e16; border-color:var(--green); font-weight:700; }
+  .container { max-width:720px; margin:0 auto; padding:14px; }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:14px; margin-bottom:14px; }
+  .card h2 { margin:0 0 10px 0; font-size:15px; }
+  label { display:block; font-size:12px; color:var(--muted); margin:8px 0 4px 0; }
+  input, select, textarea { width:100%; padding:10px; border-radius:8px; border:1px solid var(--border); background:#0f172a; color:var(--text); font-size:14px; }
+  textarea { min-height:90px; resize:vertical; }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  @media (max-width:520px) { .row { grid-template-columns:1fr; } }
+  .btn { width:100%; padding:12px; border-radius:8px; border:none; font-size:14px; font-weight:700; cursor:pointer; margin-top:10px; }
+  .btn-green { background:var(--green); color:#052e16; }
+  .btn-blue { background:var(--blue); color:#fff; }
+  .btn-ghost { background:transparent; border:1px solid var(--border); color:var(--text); }
+  .badge { display:inline-block; padding:4px 10px; border-radius:999px; font-size:12px; font-weight:700; }
+  .safe { background:rgba(16,185,129,0.2); color:#34d399; }
+  .fix { background:rgba(245,158,11,0.2); color:#fbbf24; }
+  .ban { background:rgba(239,68,68,0.2); color:#f87171; }
+  .issue { padding:8px; margin-top:6px; border-radius:6px; background:#0f172a; font-size:12px; border-left:3px solid var(--warn); }
+  .issue.hard { border-left-color:var(--red); }
+  .price-box { background:rgba(16,185,129,0.12); border:1px solid var(--green); border-radius:8px; padding:12px; margin-top:10px; display:flex; justify-content:space-between; align-items:center; }
+  .hidden { display:none; }
+  .status { margin-top:10px; padding:10px; border-radius:8px; background:#0f172a; border:1px solid var(--border); font-size:12px; white-space:pre-wrap; word-break:break-word; }
+</style>
+</head>
+<body>
+  <div class="topbar">
+    <h1>Atta eBay Lister</h1>
+    <div class="tabs">
+      <button class="tab-btn active" id="btn-list" onclick="showTab('list')">List Product</button>
+      <button class="tab-btn" id="btn-set" onclick="showTab('set')">API Settings</button>
+    </div>
+  </div>
+
+  <div class="container" id="tab-list">
+    <div class="card">
+      <h2>1. AliExpress Link Paste Karein</h2>
+      <input type="url" id="ali-url" placeholder="https://www.aliexpress.com/item/...">
+      <button class="btn btn-blue" onclick="fetchAliExpress()">Auto-Fetch Product</button>
+      <div id="fetch-msg" class="status hidden"></div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h2 style="margin:0;">2. 10-Step Policy Guard</h2>
+        <span id="policy-badge" class="badge fix">Checking...</span>
+      </div>
+      <div id="policy-issues"></div>
+      <label style="display:flex;align-items:center;gap:8px;margin-top:10px;cursor:pointer;">
+        <input type="checkbox" id="own-photos" style="width:auto;" onchange="checkPolicy()"> Maine apni / licensed clean photos lagayi hain
+      </label>
+      <input type="text" id="fcc-id" placeholder="FCC ID (sirf wireless items ke liye)" oninput="checkPolicy()" style="margin-top:8px;">
+    </div>
+
+    <div class="card">
+      <h2>3. Optimized SEO Title &amp; Details</h2>
+      <label>eBay Title (<span id="t-len">0</span>/80 chars)</label>
+      <input type="text" id="title" oninput="updateLen(); checkPolicy();">
+      <button class="btn btn-ghost" onclick="cleanTitle()">Auto-Optimize Title (80 chars)</button>
+      <div class="row">
+        <div>
+          <label>Condition</label>
+          <select id="condition">
+            <option value="NEW_OTHER">New other (No retail box)</option>
+            <option value="NEW">New (Retail box)</option>
+          </select>
+        </div>
+        <div>
+          <label>Category ID</label>
+          <input type="text" id="cat-id" value="20742">
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <label>Quantity</label>
+          <input type="number" id="qty" value="5" min="1">
+        </div>
+        <div>
+          <label>SKU (Optional)</label>
+          <input type="text" id="sku" placeholder="Auto">
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>4. Profit &amp; Pricing</h2>
+      <div class="row">
+        <div>
+          <label>AliExpress Price ($)</label>
+          <input type="number" id="cost" step="0.01" value="8.00" oninput="calcPrice()">
+        </div>
+        <div>
+          <label>US Shipping ($)</label>
+          <input type="number" id="ship" step="0.01" value="0.00" oninput="calcPrice()">
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <label>eBay Fee (% + $0.40)</label>
+          <input type="number" id="fee" step="0.1" value="13.6" oninput="calcPrice()">
+        </div>
+        <div>
+          <label>Target Profit ($)</label>
+          <input type="number" id="profit" step="0.5" value="5.00" oninput="calcPrice()">
+        </div>
+      </div>
+      <div class="price-box">
+        <div>
+          <div style="font-size:11px;color:var(--muted);">Final eBay Price</div>
+          <div style="font-size:22px;font-weight:700;color:var(--green);">$<span id="rec-price">15.50</span></div>
+        </div>
+        <div style="width:120px;">
+          <label style="margin:0;">Override ($)</label>
+          <input type="number" id="final-price" step="0.01" value="15.50">
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>5. Photos &amp; HTML Description</h2>
+      <label>Image URLs (Har line par aik URL)</label>
+      <textarea id="images" placeholder="https://..."></textarea>
+      <label>HTML Description</label>
+      <textarea id="desc" oninput="checkPolicy()"></textarea>
+      <button class="btn btn-ghost" onclick="genHtml()">Generate Clean Mobile HTML</button>
+    </div>
+
+    <div class="card">
+      <h2>6. Direct Store par List Karein</h2>
+      <button class="btn btn-blue" onclick="publish(false)">Create Draft on eBay (Safe)</button>
+      <button class="btn btn-green" onclick="publish(true)">Publish LIVE on My Store</button>
+      <div id="pub-msg" class="status hidden"></div>
+    </div>
+  </div>
+
+  <div class="container hidden" id="tab-set">
+    <div class="card">
+      <h2>eBay API Settings (OAuth 2.0)</h2>
+      <label>Environment</label>
+      <select id="cfg-env">
+        <option value="sandbox">Sandbox (Testing)</option>
+        <option value="production">Production (Live Store)</option>
+      </select>
+      <label>Client ID</label>
+      <input type="text" id="cfg-cid">
+      <label>Client Secret</label>
+      <input type="password" id="cfg-csec">
+      <label>OAuth Refresh Token</label>
+      <textarea id="cfg-rtok"></textarea>
+      <label>Merchant Location Key</label>
+      <input type="text" id="cfg-loc" value="US_WAREHOUSE">
+      <label>Fulfillment Policy ID</label>
+      <input type="text" id="cfg-fpol">
+      <label>Payment Policy ID</label>
+      <input type="text" id="cfg-ppol">
+      <label>Return Policy ID</label>
+      <input type="text" id="cfg-rpol">
+      <button class="btn btn-green" onclick="saveCfg()">Save Settings</button>
+      <div id="cfg-msg" class="status hidden"></div>
+    </div>
+  </div>
+
+<script>
+function showTab(t) {
+  document.getElementById('tab-list').classList.toggle('hidden', t !== 'list');
+  document.getElementById('tab-set').classList.toggle('hidden', t !== 'set');
+  document.getElementById('btn-list').classList.toggle('active', t === 'list');
+  document.getElementById('btn-set').classList.toggle('active', t === 'set');
+}
+
+async function fetchAliExpress() {
+  const url = document.getElementById('ali-url').value.trim();
+  const msg = document.getElementById('fetch-msg');
+  msg.classList.remove('hidden');
+  msg.textContent = 'Product fetch ho raha hai...';
+  const res = await fetch('/api/fetch-aliexpress', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({url}) });
+  const d = await res.json();
+  if (d.ok) {
+    document.getElementById('title').value = d.clean_title || d.title;
+    if (d.price) document.getElementById('cost').value = d.price;
+    if (d.images?.length) document.getElementById('images').value = d.images.join('\n');
+    msg.textContent = 'Product details load ho gayin!';
+    updateLen(); calcPrice(); genHtml(); checkPolicy();
+  } else {
+    msg.textContent = d.message || 'Manual paste karein.';
+  }
+}
+
+function updateLen() {
+  const l = document.getElementById('title').value.trim().length;
+  const el = document.getElementById('t-len');
+  el.textContent = l;
+  el.style.color = l > 80 ? '#ef4444' : '#10b981';
+}
+
+async function cleanTitle() {
+  const title = document.getElementById('title').value;
+  const res = await fetch('/api/clean-title', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({title}) });
+  const d = await res.json();
+  document.getElementById('title').value = d.clean_title;
+  updateLen(); genHtml(); checkPolicy();
+}
+
+function calcPrice() {
+  const c = parseFloat(document.getElementById('cost').value) || 0;
+  const s = parseFloat(document.getElementById('ship').value) || 0;
+  const f = (parseFloat(document.getElementById('fee').value) || 13.6) / 100;
+  const p = parseFloat(document.getElementById('profit').value) || 0;
+  const price = (c + s + p + 0.40) / (1 - f);
+  document.getElementById('rec-price').textContent = price.toFixed(2);
+  document.getElementById('final-price').value = price.toFixed(2);
+}
+
+function genHtml() {
+  const t = document.getElementById('title').value || 'Quality Daily-Use Product';
+  document.getElementById('desc').value = `<div style="font-family:Arial,sans-serif;max-width:800px;margin:auto;line-height:1.6;">
+  <h2>${t.replace(/[&<>]/g, '')}</h2>
+  <p>Brand new, unbranded daily-use item shipped fast from the United States.</p>
+  <ul>
+    <li><b>Condition:</b> Brand New</li>
+    <li><b>Shipping:</b> Fast US Warehouse Dispatch</li>
+    <li><b>Returns:</b> 30-Day Hassle-Free Return Policy</li>
+  </ul>
+</div>`;
+}
+
+async function checkPolicy() {
+  const payload = {
+    title: document.getElementById('title').value,
+    description: document.getElementById('desc').value,
+    fcc_id: document.getElementById('fcc-id').value,
+    has_own_photos: document.getElementById('own-photos').checked
+  };
+  const res = await fetch('/api/policy-check', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+  const d = await res.json();
+  const b = document.getElementById('policy-badge');
+  b.textContent = d.verdict;
+  b.className = 'badge ' + (d.verdict.includes('LIST KARO') ? 'safe' : (d.verdict.includes('FIX') ? 'fix' : 'ban'));
+  document.getElementById('policy-issues').innerHTML = d.issues.map(i => `<div class="issue ${i.severity==='HARD_FAIL'?'hard':''}"><b>${i.step}:</b> ${i.message}</div>`).join('') || '<div style="font-size:12px;color:#34d399;margin-top:6px;">All 10 policy checks passed!</div>';
+}
+
+async function publish(live) {
+  if (live && !confirm('Kya aap isay seedha apne eBay store par LIVE karna chahte hain?')) return;
+  const msg = document.getElementById('pub-msg');
+  msg.classList.remove('hidden');
+  msg.textContent = 'eBay store par bheja ja raha hai...';
+  const payload = {
+    title: document.getElementById('title').value.trim(),
+    condition: document.getElementById('condition').value,
+    category_id: document.getElementById('cat-id').value.trim(),
+    quantity: parseInt(document.getElementById('qty').value) || 5,
+    sku: document.getElementById('sku').value.trim(),
+    price: parseFloat(document.getElementById('final-price').value) || 19.99,
+    images: document.getElementById('images').value.split('\n').map(s => s.trim()).filter(Boolean),
+    description_html: document.getElementById('desc').value,
+    fcc_id: document.getElementById('fcc-id').value,
+    has_own_photos: document.getElementById('own-photos').checked,
+    publish_live: live
+  };
+  const res = await fetch('/api/publish-ebay', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+  const d = await res.json();
+  msg.textContent = JSON.stringify(d, null, 2);
+}
+
+async function loadCfg() {
+  const res = await fetch('/api/config');
+  const c = await res.json();
+  document.getElementById('cfg-env').value = c.env || 'sandbox';
+  document.getElementById('cfg-cid').value = c.client_id || '';
+  document.getElementById('cfg-csec').value = c.client_secret || '';
+  document.getElementById('cfg-rtok').value = c.refresh_token || '';
+  document.getElementById('cfg-loc').value = c.merchant_location_key || 'US_WAREHOUSE';
+  document.getElementById('cfg-fpol').value = c.fulfillment_policy_id || '';
+  document.getElementById('cfg-ppol').value = c.payment_policy_id || '';
+  document.getElementById('cfg-rpol').value = c.return_policy_id || '';
+}
+
+async function saveCfg() {
+  const cfg = {
+    env: document.getElementById('cfg-env').value,
+    client_id: document.getElementById('cfg-cid').value.trim(),
+    client_secret: document.getElementById('cfg-csec').value.trim(),
+    refresh_token: document.getElementById('cfg-rtok').value.trim(),
+    merchant_location_key: document.getElementById('cfg-loc').value.trim(),
+    fulfillment_policy_id: document.getElementById('cfg-fpol').value.trim(),
+    payment_policy_id: document.getElementById('cfg-ppol').value.trim(),
+    return_policy_id: document.getElementById('cfg-rpol').value.trim()
+  };
+  await fetch('/api/config', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(cfg) });
+  const m = document.getElementById('cfg-msg');
+  m.classList.remove('hidden');
+  m.textContent = 'Settings save ho gayin!';
+}
+
+calcPrice(); genHtml(); checkPolicy(); loadCfg();
+</script>
+</body>
+</html>
